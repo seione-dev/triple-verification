@@ -39,57 +39,56 @@ export default function ManagerDashboard() {
     )
   }
 
-  async function fetchAll() {
-    try {
-      setLoading(true)
-      const [txnRes, invRes] = await Promise.all([
-        fetch(`/api/transactions?role=manager&showArchived=${showArchivedTxn}`),
-        fetch(`/api/inventory?role=manager&showArchived=${showArchivedInv}`),
-      ])
-      if (!txnRes.ok || !invRes.ok) throw new Error("Failed to fetch")
-      const [txnData, invData] = await Promise.all([
-        txnRes.json(),
-        invRes.json(),
-      ])
-      setTransactions(txnData)
-      setItems(invData)
-    } catch (err) {
-      setError("Could not load data.")
-      console.error(err)
-    } finally {
-      setLoading(false)
-    }
+async function fetchAll() {
+  try {
+    setLoading(true)
+    const [txnRes, invRes] = await Promise.all([
+      fetch(`/api/transactions?showArchived=${showArchivedTxn}`),
+      fetch(`/api/inventory?showArchived=${showArchivedInv}`),
+    ])
+    if (!txnRes.ok || !invRes.ok) throw new Error("Failed to fetch")
+    const [txnData, invData] = await Promise.all([
+      txnRes.json(),
+      invRes.json(),
+    ])
+    setTransactions(txnData)
+    setItems(invData)
+  } catch (err) {
+    setError("Could not load data.")
+    console.error(err)
+  } finally {
+    setLoading(false)
   }
+}
 
-  async function handleNewTransaction(newTransaction) {
-    try {
-      const response = await fetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...newTransaction, role: "manager" }),
-      })
-      if (!response.ok) throw new Error("Failed to save")
-      const saved = await response.json()
-      setTransactions(prev => [saved, ...prev])
-      setShowTxnForm(false)
-    } catch (err) {
-      alert("Failed to save transaction.")
-      console.error(err)
-    }
-  }
-
-  async function handleNewItem(newItem) {
-    const response = await fetch("/api/inventory", {
+async function handleNewTransaction(newTransaction) {
+  try {
+    const response = await fetch("/api/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newItem),
+      body: JSON.stringify(newTransaction), // role removed
     })
     if (!response.ok) throw new Error("Failed to save")
     const saved = await response.json()
-    setItems(prev => [saved, ...prev])
-    setShowInvForm(false)
+    setTransactions(prev => [saved, ...prev])
+    setShowTxnForm(false)
+  } catch (err) {
+    alert("Failed to save transaction.")
+    console.error(err)
   }
+}
 
+async function handleNewItem(newItem) {
+  const response = await fetch("/api/inventory", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(newItem), // role removed
+  })
+  if (!response.ok) throw new Error("Failed to save")
+  const saved = await response.json()
+  setItems(prev => [saved, ...prev])
+  setShowInvForm(false)
+}
   function handleStatusUpdate(updatedItem) {
     setItems(prev =>
       prev.map(item => item.id === updatedItem.id ? updatedItem : item)

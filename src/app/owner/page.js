@@ -24,23 +24,22 @@ export default function OwnerDashboard() {
     return null
   }
 
-  async function fetchTransactions() {
-    try {
-      setLoading(true)
-      const url = showArchived
-        ? "/api/transactions?role=owner&showArchived=true"
-        : "/api/transactions?role=owner"
-      const response = await fetch(url)
-      if (!response.ok) throw new Error("Failed to fetch")
-      const data = await response.json()
-      setTransactions(data)
-    } catch (err) {
-      setError("Could not load transactions.")
-    } finally {
-      setLoading(false)
-    }
+async function fetchTransactions() {
+  try {
+    setLoading(true)
+    const url = showArchived
+      ? "/api/transactions?showArchived=true"
+      : "/api/transactions"
+    const response = await fetch(url)
+    if (!response.ok) throw new Error("Failed to fetch")
+    const data = await response.json()
+    setTransactions(data)
+  } catch (err) {
+    setError("Could not load transactions.")
+  } finally {
+    setLoading(false)
   }
-
+}
   function handleArchive(updatedTransaction) {
     setTransactions(prev =>
       prev.filter(t => t.id !== updatedTransaction.id)

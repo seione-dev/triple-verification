@@ -35,33 +35,32 @@ export default function RenterDashboard() {
     )
   }
 
-  async function fetchAll() {
-    try {
-      setLoading(true)
-      const renterName = session?.user?.name ?? ""
+async function fetchAll() {
+  try {
+    setLoading(true)
 
-      const [txnRes, invRes] = await Promise.all([
-        fetch(`/api/transactions?role=renter&renterName=${encodeURIComponent(renterName)}&showArchived=${showArchivedTxn}`),
-        fetch(`/api/inventory?role=renter&renterName=${encodeURIComponent(renterName)}&showArchived=${showArchivedInv}`),
-      ])
+    const [txnRes, invRes] = await Promise.all([
+      fetch(`/api/transactions?showArchived=${showArchivedTxn}`),
+      fetch(`/api/inventory?showArchived=${showArchivedInv}`),
+    ])
 
-      if (!txnRes.ok || !invRes.ok) throw new Error("Failed to fetch")
+    if (!txnRes.ok || !invRes.ok) throw new Error("Failed to fetch")
 
-      const [txnData, invData] = await Promise.all([
-        txnRes.json(),
-        invRes.json(),
-      ])
+    const [txnData, invData] = await Promise.all([
+      txnRes.json(),
+      invRes.json(),
+    ])
 
-      setTransactions(txnData)
-      setItems(invData)
+    setTransactions(txnData)
+    setItems(invData)
 
-    } catch (err) {
-      setError("Could not load your data.")
-      console.error(err)
-    } finally {
-      setLoading(false)
-    }
+  } catch (err) {
+    setError("Could not load your data.")
+    console.error(err)
+  } finally {
+    setLoading(false)
   }
+}
 
   function handleArchiveTxn(updatedTxn) {
     setTransactions(prev => prev.filter(t => t.id !== updatedTxn.id))

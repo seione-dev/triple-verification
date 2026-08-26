@@ -4,7 +4,8 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import bcrypt from "bcryptjs"
 import prisma from "@/lib/prisma"
 
-const handler = NextAuth({
+// ─── Export authOptions so getServerSession can consume it elsewhere ──────────
+export const authOptions = {
   providers: [
     CredentialsProvider({
       name: "Credentials",
@@ -14,18 +15,14 @@ const handler = NextAuth({
       },
 
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          return null
-        }
+        if (!credentials?.email || !credentials?.password) return null
 
-        // Find user in database
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
         })
 
         if (!user) return null
 
-        // Verify password
         const passwordMatch = await bcrypt.compare(
           credentials.password,
           user.password
@@ -33,7 +30,6 @@ const handler = NextAuth({
 
         if (!passwordMatch) return null
 
-        // Return user object — this gets stored in the session
         return {
           id:    user.id,
           name:  user.name,
@@ -45,7 +41,6 @@ const handler = NextAuth({
   ],
 
   callbacks: {
-    // Add role to the JWT token
     async jwt({ token, user }) {
       if (user) {
         token.role = user.role
@@ -54,7 +49,6 @@ const handler = NextAuth({
       return token
     },
 
-    // Add role to the session
     async session({ session, token }) {
       if (token) {
         session.user.role = token.role
@@ -65,7 +59,7 @@ const handler = NextAuth({
   },
 
   pages: {
-    signIn: "/login",  // use our custom login page
+    signIn: "/login",
   },
 
   session: {
@@ -73,6 +67,7 @@ const handler = NextAuth({
   },
 
   secret: process.env.AUTH_SECRET,
-})
+}
 
+const handler = NextAuth(authOptions)
 export { handler as GET, handler as POST }

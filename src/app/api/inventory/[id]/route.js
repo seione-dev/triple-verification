@@ -1,10 +1,14 @@
 // src/app/api/inventory/[id]/route.js
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
-import { permissions } from "@/lib/permissions"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(request, { params }) {
   try {
+    // ─── 1. Authenticate ────────────────────────────────────────────────────
+    const { user, error } = await requireAuth()
+    if (error) return error
+
     const { id } = await params
     const item = await prisma.inventoryItem.findUnique({ where: { id } })
 
@@ -15,10 +19,18 @@ export async function GET(request, { params }) {
       )
     }
 
+    // ─── 2. Renters can only access their own items ──────────────────────────
+    if (user.role === "renter" && item.renterName !== user.name) {
+      return NextResponse.json(
+        { error: "Forbidden", code: "FORBIDDEN" },
+        { status: 403 }
+      )
+    }
+
     return NextResponse.json(item)
 
-  } catch (error) {
-    console.error("GET /api/inventory/[id] error:", error)
+  } catch (err) {
+    console.error("GET /api/inventory/[id] error:", err)
     return NextResponse.json(
       { error: "Failed to fetch item" },
       { status: 500 }
@@ -28,9 +40,13 @@ export async function GET(request, { params }) {
 
 export async function PATCH(request, { params }) {
   try {
-    const { id }  = await params
-    const body    = await request.json()
-    const role    = body.role
+    // ─── 1. Authenticate ────────────────────────────────────────────────────
+    const { user, error } = await requireAuth()
+    if (error) return error
+
+    const { id } = await params
+    const body   = await request.json()
+    const { role, name: renterName } = user
 
     const item = await prisma.inventoryItem.findUnique({ where: { id } })
 
@@ -41,11 +57,11 @@ export async function PATCH(request, { params }) {
       )
     }
 
-    // ─── Status update (manager only) ─────────────────────────
+    // ─── 2. Status update (managers only) ───────────────────────────────────
     if (body.action === "updateStatus") {
-      if (!permissions.canCreateTransaction(role)) {
+      if (role !== "manager") {
         return NextResponse.json(
-          { error: "Only managers can update item status" },
+          { error: "Only managers can update item status", code: "FORBIDDEN" },
           { status: 403 }
         )
       }
@@ -69,9 +85,8 @@ export async function PATCH(request, { params }) {
       return NextResponse.json(updated)
     }
 
-    // ─── Archive (manager or renter, returned items only) ─────
+    // ─── 3. Archive (manager or renter, returned items only) ────────────────
     if (body.action === "archive") {
-      // Only allow archiving returned items
       if (item.status !== "Returned") {
         return NextResponse.json(
           { error: "Only returned items can be archived" },
@@ -83,11 +98,20 @@ export async function PATCH(request, { params }) {
 
       if (role === "manager") {
         updateData = { archivedByManager: !item.archivedByManager }
+
       } else if (role === "renter") {
+        // Renters can only archive their own items
+        if (item.renterName !== renterName) {
+          return NextResponse.json(
+            { error: "Forbidden", code: "FORBIDDEN" },
+            { status: 403 }
+          )
+        }
         updateData = { archivedByRenter: !item.archivedByRenter }
+
       } else {
         return NextResponse.json(
-          { error: "Invalid role for archive action" },
+          { error: "Forbidden", code: "FORBIDDEN" },
           { status: 403 }
         )
       }
@@ -105,8 +129,8 @@ export async function PATCH(request, { params }) {
       { status: 400 }
     )
 
-  } catch (error) {
-    console.error("PATCH /api/inventory/[id] error:", error)
+  } catch (err) {
+    console.error("PATCH /api/inventory/[id] error:", err)
     return NextResponse.json(
       { error: "Failed to update item" },
       { status: 500 }

@@ -1,9 +1,14 @@
 // src/app/api/transactions/[id]/route.js
 import { NextResponse } from "next/server"
 import prisma from "@/lib/prisma"
+import { requireAuth } from "@/lib/auth"
 
 export async function GET(request, { params }) {
   try {
+    // ─── 1. Authenticate ────────────────────────────────────────────────────
+    const { user, error } = await requireAuth()
+    if (error) return error
+
     const { id } = await params
     const transaction = await prisma.transaction.findUnique({ where: { id } })
 
@@ -14,10 +19,18 @@ export async function GET(request, { params }) {
       )
     }
 
+    // ─── 2. Renters can only access their own transactions ───────────────────
+    if (user.role === "renter" && transaction.renterName !== user.name) {
+      return NextResponse.json(
+        { error: "Forbidden", code: "FORBIDDEN" },
+        { status: 403 }
+      )
+    }
+
     return NextResponse.json(transaction)
 
-  } catch (error) {
-    console.error("GET /api/transactions/[id] error:", error)
+  } catch (err) {
+    console.error("GET /api/transactions/[id] error:", err)
     return NextResponse.json(
       { error: "Failed to fetch transaction" },
       { status: 500 }
@@ -25,13 +38,14 @@ export async function GET(request, { params }) {
   }
 }
 
-// ─── Archive — each role has its own independent flag ──────────
+// ─── Archive — each role toggles its own independent flag ────────────────────
 export async function PATCH(request, { params }) {
   try {
-    const { id } = await params
-    const body   = await request.json()
-    const role   = body.role
+    // ─── 1. Authenticate ────────────────────────────────────────────────────
+    const { user, error } = await requireAuth()
+    if (error) return error
 
+    const { id } = await params
     const transaction = await prisma.transaction.findUnique({ where: { id } })
 
     if (!transaction) {
@@ -41,17 +55,29 @@ export async function PATCH(request, { params }) {
       )
     }
 
+    // ─── 2. Authorize by session role — body.role is ignored ────────────────
+    const { role, name: renterName } = user
     let updateData = {}
 
     if (role === "owner") {
       updateData = { archivedByOwner: !transaction.archivedByOwner }
+
     } else if (role === "manager") {
       updateData = { archivedByManager: !transaction.archivedByManager }
+
     } else if (role === "renter") {
+      // Renters can only archive their own transactions
+      if (transaction.renterName !== renterName) {
+        return NextResponse.json(
+          { error: "Forbidden", code: "FORBIDDEN" },
+          { status: 403 }
+        )
+      }
       updateData = { archivedByRenter: !transaction.archivedByRenter }
+
     } else {
       return NextResponse.json(
-        { error: "Invalid role for archive action" },
+        { error: "Forbidden", code: "FORBIDDEN" },
         { status: 403 }
       )
     }
@@ -63,8 +89,8 @@ export async function PATCH(request, { params }) {
 
     return NextResponse.json(updated)
 
-  } catch (error) {
-    console.error("PATCH /api/transactions/[id] error:", error)
+  } catch (err) {
+    console.error("PATCH /api/transactions/[id] error:", err)
     return NextResponse.json(
       { error: "Failed to archive transaction" },
       { status: 500 }
@@ -72,7 +98,7 @@ export async function PATCH(request, { params }) {
   }
 }
 
-// ─── Block all edit attempts ───────────────────────────────────
+// ─── Block all edit/delete attempts ──────────────────────────────────────────
 export async function PUT(request, { params }) {
   return lockedResponse(await params)
 }
@@ -102,7 +128,7 @@ async function lockedResponse({ id }) {
       { status: 403 }
     )
 
-  } catch (error) {
+  } catch (err) {
     return NextResponse.json(
       { error: "Failed to process request" },
       { status: 500 }

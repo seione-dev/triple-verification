@@ -67,51 +67,51 @@ function InventoryRow({ item, role, onStatusUpdate, onArchive }) {
     ? item.archivedByRenter
     : false
 
-  async function handleToggleStatus() {
-    const newStatus = item.status === "Borrowed" ? "Returned" : "Borrowed"
-    try {
-      setUpdating(true)
-      const response = await fetch(`/api/inventory/${item.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "updateStatus",
-          status: newStatus,
-          role:   "manager",
-        }),
-      })
-      if (!response.ok) throw new Error("Failed to update")
-      const updated = await response.json()
-      onStatusUpdate(updated)
-    } catch (err) {
-      alert("Failed to update status.")
-      console.error(err)
-    } finally {
-      setUpdating(false)
-    }
+async function handleToggleStatus() {
+  const newStatus = item.status === "Borrowed" ? "Returned" : "Borrowed"
+  try {
+    setUpdating(true)
+    const response = await fetch(`/api/inventory/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "updateStatus",
+        status: newStatus,
+        // role removed — backend derives it from session
+      }),
+    })
+    if (!response.ok) throw new Error("Failed to update")
+    const updated = await response.json()
+    onStatusUpdate(updated)
+  } catch (err) {
+    alert("Failed to update status.")
+    console.error(err)
+  } finally {
+    setUpdating(false)
   }
+}
 
-  async function handleArchive() {
-    try {
-      setArchiving(true)
-      const response = await fetch(`/api/inventory/${item.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "archive",
-          role,
-        }),
-      })
-      if (!response.ok) throw new Error("Failed to archive")
-      const updated = await response.json()
-      onArchive(updated)
-    } catch (err) {
-      alert("Failed to archive item.")
-      console.error(err)
-    } finally {
-      setArchiving(false)
-    }
+async function handleArchive() {
+  try {
+    setArchiving(true)
+    const response = await fetch(`/api/inventory/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "archive",
+        // role removed — backend derives it from session
+      }),
+    })
+    if (!response.ok) throw new Error("Failed to archive")
+    const updated = await response.json()
+    onArchive(updated)
+  } catch (err) {
+    alert("Failed to archive item.")
+    console.error(err)
+  } finally {
+    setArchiving(false)
   }
+}
 
   return (
     <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
